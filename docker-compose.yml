@@ -1,5 +1,23 @@
 services:
 
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: uccd
+      POSTGRES_PASSWORD: uccd_pass
+      POSTGRES_DB: uccd
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uccd -d uccd"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    networks:
+      - uccd_net
+
   zookeeper:
     image: confluentinc/cp-zookeeper:7.5.0
     environment:
@@ -56,15 +74,19 @@ services:
   api:
     build: .
     ports:
-      - "8888:8000"
+      - "8000:8000"
     depends_on:
       redis:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      postgres:
+        condition: service_healthy
     env_file:
       - .env
     environment:
+      POSTGRES_URL: postgresql://uccd:uccd_pass@postgres:5432/uccd
+      POSTGRES_SSLMODE: disable
       REDIS_URL: redis://:${REDIS_PASSWORD:-uccd_redis_pass}@redis:6379/0
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
     volumes:
@@ -74,6 +96,7 @@ services:
 
 volumes:
   redis_data:
+  pg_data:
 
 networks:
   uccd_net:
